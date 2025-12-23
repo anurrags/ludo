@@ -125,7 +125,9 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
     };
 
     const renderPiece = (piece: any, color: string) => {
-        const canMove = isMyTurn && piece.color === getMyColor() && game.diceValue > 0 && piece.status !== 'home';
+        const canMove = isMyTurn && piece.color === getMyColor() && game.diceValue > 0 && piece.status !== 'home' 
+            && (piece.status === 'base' || piece.position + game.diceValue <= 56);
+        
         
         const baseColorClass = {
             red: 'bg-red-500',
