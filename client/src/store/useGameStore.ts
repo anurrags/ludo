@@ -50,7 +50,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
 
     newSocket.on('game_state_updated', (game) => {
-        set({ currentGame: game, error: null });
+        set({ currentGame: game, error: null, diceValue: game.diceValue });
     });
 
     newSocket.on('dice_rolled', ({ diceValue }) => {

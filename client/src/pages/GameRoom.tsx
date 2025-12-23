@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useLayoutEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useGameStore } from '../store/useGameStore';
 import { useAuthStore } from '../store/useAuthStore';
 import LudoBoard from '../components/LudoBoard';
+import Dice from '../components/Dice';
 
 const GameRoom = () => {
     const { id: gameId } = useParams();
@@ -11,6 +12,8 @@ const GameRoom = () => {
 
     const [isRolling, setIsRolling] = useState(false);
     const [showVictoryModal, setShowVictoryModal] = useState(false);
+    const rollStartTime = useRef(0);
+    const prevDiceValue = useRef<number | null>(0);
 
     useEffect(() => {
         connectSocket();
@@ -47,10 +50,36 @@ const GameRoom = () => {
 
     // Reset rolling state when dice value changes
     useEffect(() => {
-        if (currentGame?.diceValue > 0) {
-            setIsRolling(false);
+        if (diceValue && diceValue > 0 && isRolling) {
+            const now = Date.now();
+            const elapsed = now - rollStartTime.current;
+            const minDuration = 500; // 0.5 second minimum
+
+            if (elapsed < minDuration) {
+                const remaining = minDuration - elapsed;
+                setTimeout(() => {
+                     setIsRolling(false);
+                }, remaining);
+            } else {
+                setIsRolling(false);
+            }
         }
-    }, [currentGame?.diceValue]);
+    }, [diceValue, isRolling]);
+    
+    // Trigger animation for opponent moves or when value arrives without manual trigger
+    useLayoutEffect(() => {
+        // If diceValue changed from 0/null to >0 AND we are not already rolling
+        // This handles the opponent's view where they receive the value instantly
+        const currentVal = diceValue || 0;
+        const prevVal = prevDiceValue.current || 0;
+        
+        if (prevVal === 0 && currentVal > 0 && !isRolling) {
+            setIsRolling(true);
+            rollStartTime.current = Date.now();
+        }
+        
+        prevDiceValue.current = currentVal;
+    }, [diceValue, isRolling]);
     
     // Error / Invalid Game Screen
     if (error) {
@@ -117,11 +146,12 @@ const GameRoom = () => {
     
     const handleRollDice = () => {
         if(isMyTurn && currentGame.diceValue === 0 && !isRolling) {
+           rollStartTime.current = Date.now();
            setIsRolling(true);
            rollDice(currentGame._id, user._id);
            
            // Fallback reset if server fails
-           setTimeout(() => setIsRolling(false), 2000);
+           setTimeout(() => setIsRolling(false), 5000);
         }
     };
 
@@ -171,7 +201,7 @@ const GameRoom = () => {
                     <span className="text-xs bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full">Turn: {currentGame.players[currentGame.currentTurn]?.color}</span>
                  </div>
 
-                 <LudoBoard game={currentGame} userId={user._id} />
+                 <LudoBoard game={currentGame} userId={user._id} isRolling={isRolling} />
                  
                  {/* Controls / Dice Area */}
                  <div className="mt-8 flex flex-col items-center space-y-4">
@@ -189,24 +219,13 @@ const GameRoom = () => {
                          </h3>
                          
                          <div className="relative">
-                            <button
+                            <Dice 
+                                value={diceValue && diceValue > 0 ? diceValue : 1}
+                                rolling={isRolling}
                                 onClick={handleRollDice}
-                                disabled={!isMyTurn || currentGame.diceValue > 0 || isRolling}
-                                className={`
-                                    w-20 h-20 rounded-xl flex items-center justify-center text-4xl shadow-xl transition-all transform
-                                    ${isMyTurn && currentGame.diceValue === 0 
-                                        ? 'bg-gradient-to-br from-indigo-500 to-purple-600 text-white hover:rotate-12 cursor-pointer ring-4 ring-indigo-200' 
-                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                    }
-                                `}
-                            >
-                                {isRolling ? (
-                                    <div className="animate-spin text-3xl">🎲</div>
-                                ) : (
-                                    currentGame.diceValue > 0 ? currentGame.diceValue : '🎲'
-                                )}
-                            </button>
-                            {isMyTurn && currentGame.diceValue === 0 && !isRolling && (
+                                disabled={!isMyTurn || (diceValue !== null && diceValue > 0) || isRolling}
+                            />
+                            {isMyTurn && (!diceValue || diceValue === 0) && !isRolling && (
                                 <span className="absolute -top-2 -right-2 flex h-3 w-3">
                                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
                                   <span className="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
@@ -214,7 +233,7 @@ const GameRoom = () => {
                             )}
                          </div>
                          
-                         {isMyTurn && currentGame.diceValue > 0 && (
+                         {isMyTurn && currentGame.diceValue > 0 && !isRolling && (
                             (() => {
                                 // Simple client-side check to match backend
                                 const myPieces = currentGame.players[currentGame.currentTurn].pieces;

@@ -32,3 +32,66 @@ html, body, #root {
   margin: 0;
   padding: 0;
 }
+
+/* 3D Dice Styles */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+/* Ensure rotation is centered */
+.dice-cube {
+  transform-origin: center center -40px; /* Center of the cube (half of depth) */
+}
+/* Wait, translate-z-10 moves faces OUT by 40px. The cube logic in Dice.tsx seems to build from 0.
+   If faces are moved Z+40, then the center of rotation should be Z=0? 
+   No, usually you want rotation around the center of the volume.
+   If faces are at Z+40 (front), Z-40 (back), etc.
+   My css says `.translate-z-10 { transform: translateZ(40px); }`
+   And rotations.
+   
+   If I rotate the container, it rotates around its Z=0 plane.
+   If the faces are pushed out from Z=0, then Z=0 IS the center of the cube.
+   So `transform-origin: center center` (which is 50% 50% 0) is correct.
+   
+   However, maybe the perspective makes it look weird?
+   The user says "end at different places".
+   Maybe the containing div changes size? No, `w-20 h-20`.
+   
+   Maybe the issue is `translateZ` vs `rotate`.
+   The order in `Dice.tsx` getTransform: `rotateX(...) rotateY(...)`.
+   That rotates the whole coordinate system.
+   
+   If it "ends at different places", maybe the margin/padding is affecting it?
+   
+   Let's try ensuring `dice-scene` is strictly centered in its parent (which it is, `mx-auto` or flex).
+   
+   I will add `transform-origin: center center;` just to be safe.
+   And I will verify `handlers.ts` next.
+*/
+.dice-cube {
+  transform-origin: center center;
+}
+
+.translate-z-10 {
+  transform: translateZ(40px);
+}
+
+.dice-face.rotate-y-0 { transform: rotateY(0deg) translateZ(40px); }
+.dice-face.rotate-y-180 { transform: rotateY(180deg) translateZ(40px); }
+.dice-face.rotate-y-90 { transform: rotateY(90deg) translateZ(40px); }
+.dice-face.-rotate-y-90 { transform: rotateY(-90deg) translateZ(40px); }
+.dice-face.rotate-x-90 { transform: rotateX(90deg) translateZ(40px); }
+.dice-face.-rotate-x-90 { transform: rotateX(-90deg) translateZ(40px); }
+
+@keyframes spin-3d {
+  0% { transform: rotateX(0deg) rotateY(0deg); }
+  100% { transform: rotateX(360deg) rotateY(360deg); }
+}
+
+.animate-spin-3d {
+  animation: spin-3d 0.8s linear infinite;
+}

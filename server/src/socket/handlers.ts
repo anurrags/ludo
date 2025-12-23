@@ -453,7 +453,7 @@ export const setupSocketHandlers = (io: Server) => {
                     console.log(`Player ${userId} has only 1 valid move. Auto-moving piece ${validPieces[0].id}...`);
                     setTimeout(() => {
                         executeMove(gameId, userId, validPieces[0].id, io);
-                    }, 500); // 1s delay for visual clarity
+                    }, 1000); // 1s delay (0.5s anim + 0.5s buffer)
                 } else {
                     // Check if all valid pieces are base pieces (equivalent options) 
                     // This handles the case where player rolls 6 and has no active pieces on board
@@ -463,7 +463,7 @@ export const setupSocketHandlers = (io: Server) => {
                         console.log(`Player ${userId} rolled 6 with all pieces in base. Auto-spawning...`);
                         setTimeout(() => {
                             executeMove(gameId, userId, validPieces[0].id, io);
-                        }, 500);
+                        }, 1000);
                     } else {
                         // Multiple heterogeneous options, user must choose. Start Turn Timer (15s)
                         startTurnTimer(gameId, playerIndex, io);

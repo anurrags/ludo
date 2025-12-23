@@ -5,9 +5,10 @@ import { getGridCoords } from './ludoGridUtils';
 interface LudoBoardProps {
     game: any;
     userId?: string;
+    isRolling?: boolean;
 }
 
-const LudoBoard = ({ game, userId }: LudoBoardProps) => {
+const LudoBoard = ({ game, userId, isRolling }: LudoBoardProps) => {
     const { movePiece } = useGameStore();
     
     // --- Animation State ---
@@ -125,9 +126,11 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
     };
 
     const renderPiece = (piece: any, color: string) => {
+        // Determine if this piece can be moved by the current player
         const canMove = isMyTurn && piece.color === getMyColor() && game.diceValue > 0 && piece.status !== 'home' 
-            && (piece.status === 'base' || piece.position + game.diceValue <= 56);
+            && (piece.status === 'base' || piece.position + game.diceValue <= 56) && !isRolling;
         
+        const isMovable = canMove; // Alias for clarity in styling
         
         const baseColorClass = {
             red: 'bg-red-500',
