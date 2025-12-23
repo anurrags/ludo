@@ -28,8 +28,8 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
         game.players.forEach((p: any) => {
             p.pieces.forEach((piece: any) => {
                 const key = `${p.color}-${piece.id}`;
-                 // If piece is in base, use -1. If home, 57.
-                newTargets[key] = piece.status === 'base' ? -1 : (piece.status === 'home' ? 57 : piece.position);
+                 // If piece is in base, use -1. If home, 56 (Final Center).
+                newTargets[key] = piece.status === 'base' ? -1 : (piece.status === 'home' ? 56 : piece.position);
                 
                 // Initialize if missing from state
                 setVisualPositions(prev => {
@@ -81,7 +81,7 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
         // Use visual position if available, fallback to actual
         let pos = visualPositions[key];
         if (pos === undefined) {
-             pos = piece.status === 'base' ? -1 : (piece.status === 'home' ? 57 : piece.position);
+             pos = piece.status === 'base' ? -1 : (piece.status === 'home' ? 56 : piece.position);
         }
         
         let gridPos = { r: 0, c: 0 };
@@ -106,7 +106,7 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
             
             gridPos = { r: base.r + rowOffset, c: base.c + colOffset };
 
-        } else if (pos >= 57) {
+        } else if (pos >= 56) {
             // Home Center
             gridPos = { r: 7, c: 7 }; 
         } else {

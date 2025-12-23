@@ -17,7 +17,7 @@ export const isValidMove = (piece: IPiece, diceValue: number): boolean => {
   }
   
   // Exact roll required to finish
-  if (piece.position + diceValue > 57) {
+  if (piece.position + diceValue > 56) {
     return false;
   }
   
@@ -56,7 +56,7 @@ export const processMove = (
         extraTurn = true; // Rolling 6 gives extra turn
     } else {
         piece.position += diceValue;
-        if (piece.position === 57) {
+        if (piece.position === 56) {
             piece.status = 'home';
             extraTurn = true; // Reaching home gives extra turn
         }
