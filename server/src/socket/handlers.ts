@@ -339,11 +339,72 @@ export const setupSocketHandlers = (io: Server) => {
          } catch(e) { console.error(e); }
     });
 
+  // Shared Move Logic
+  const executeMove = async (gameId: string, userId: string, pieceId: string, io: any) => {
+      try {
+           const game = await Game.findById(gameId);
+           if (!game || game.status !== 'playing') return;
+           
+           const player = game.players.find(p => p.userId.toString() === userId);
+           if (!player) return;
+
+           // Stop Turn Timer as soon as a move is attempted
+           const playerIndex = game.players.findIndex(p => p.userId.toString() === userId);
+           const timerId = `${gameId}-${playerIndex}`;
+           if (disconnectTimers.has(timerId)) {
+               clearTimeout(disconnectTimers.get(timerId));
+               disconnectTimers.delete(timerId);
+           }
+           
+           const { processMove, checkWin } = await import('../utils/gameLogic');
+           // @ts-ignore
+           const moveResult = processMove(player, pieceId, game.diceValue, game.players);
+           if (!moveResult) return; 
+           
+           if (checkWin(player)) {
+               player.hasWon = true;
+               game.winner = player.userId;
+               game.status = 'finished';
+           }
+
+           if (!moveResult.extraTurn && game.status !== 'finished') {
+               let nextTurn = (game.currentTurn + 1) % game.players.length;
+               let loops = 0;
+               while(game.players[nextTurn].hasLeft && loops < 4) {
+                   nextTurn = (nextTurn + 1) % game.players.length;
+                   loops++;
+               }
+               game.currentTurn = nextTurn;
+               
+               // Check if new player is offline -> Start Timer
+               if (!game.players[nextTurn].isOnline) {
+                   startTurnTimer(gameId, nextTurn, io);
+               }
+           }
+           
+           game.diceValue = 0; 
+           game.markModified('players');
+           await game.save();
+           
+           const populatedGame = await Game.findById(gameId).populate('players.userId', 'username');
+           io.to(gameId).emit('game_state_updated', populatedGame);
+           
+      } catch (e) { console.error('Error executing move:', e); }
+  };
+
     socket.on('roll_dice', async ({ gameId, userId }) => {
         try {
             const game = await Game.findById(gameId);
             if (!game) return;
             if (game.status !== 'playing') return;
+
+            // Clear any existing turn timer for this user since they acted
+            const playerIndex = game.players.findIndex(p => p.userId.toString() === userId);
+            const timerId = `${gameId}-${playerIndex}`;
+            if (disconnectTimers.has(timerId)) {
+                clearTimeout(disconnectTimers.get(timerId));
+                disconnectTimers.delete(timerId);
+            }
 
             const diceValue = Math.floor(Math.random() * 6) + 1;
             game.diceValue = diceValue;
@@ -354,82 +415,66 @@ export const setupSocketHandlers = (io: Server) => {
             io.to(gameId).emit('game_state_updated', populatedGame);
 
             // Check moves
-            const { hasValidMoves } = await import('../utils/gameLogic');
+            const { isValidMove } = await import('../utils/gameLogic');
             const currentPlayer = game.players.find(p => p.userId.toString() === userId);
             
-            if (currentPlayer && !hasValidMoves(currentPlayer, diceValue)) {
-                console.log(`Player ${userId} has no valid moves. Skipping turn...`);
-                setTimeout(async () => {
-                    try {
-                        const g = await Game.findById(gameId);
-                        if(g && g.status === 'playing' && g.diceValue === diceValue) {
-                             let nextTurn = (g.currentTurn + 1) % g.players.length;
-                             let loops = 0;
-                             // Skip permanently left players
-                             while(g.players[nextTurn].hasLeft && loops < 4) {
-                                 nextTurn = (nextTurn + 1) % g.players.length;
-                                 loops++;
-                             }
-                            
-                            g.currentTurn = nextTurn;
-                            g.diceValue = 0;
-                            await g.save();
-                            const popG = await Game.findById(gameId).populate('players.userId', 'username');
-                            io.to(gameId).emit('game_state_updated', popG);
+            if (currentPlayer) {
+                const validPieces = currentPlayer.pieces.filter(p => isValidMove(p, diceValue));
+                
+                if (validPieces.length === 0) {
+                    console.log(`Player ${userId} has no valid moves. Skipping turn...`);
+                    setTimeout(async () => {
+                        try {
+                            const g = await Game.findById(gameId);
+                            if(g && g.status === 'playing' && g.diceValue === diceValue) {
+                                 let nextTurn = (g.currentTurn + 1) % g.players.length;
+                                 let loops = 0;
+                                 // Skip permanently left players
+                                 while(g.players[nextTurn].hasLeft && loops < 4) {
+                                     nextTurn = (nextTurn + 1) % g.players.length;
+                                     loops++;
+                                 }
+                                
+                                g.currentTurn = nextTurn;
+                                g.diceValue = 0;
+                                await g.save();
+                                const popG = await Game.findById(gameId).populate('players.userId', 'username');
+                                io.to(gameId).emit('game_state_updated', popG);
 
-                            // IMPORTANT: If next player is offline, start their timer!
-                            if (!g.players[nextTurn].isOnline) {
-                                startTurnTimer(gameId, nextTurn, io);
+                                // IMPORTANT: If next player is offline, start their timer!
+                                if (!g.players[nextTurn].isOnline) {
+                                    startTurnTimer(gameId, nextTurn, io);
+                                }
                             }
-                        }
-                    } catch(err) { console.error("Error skipping turn:", err); }
-                }, 1500);
+                        } catch(err) { console.error("Error skipping turn:", err); }
+                    }, 1500);
+                } else if (validPieces.length === 1) {
+                    // AUTO MOVE if only 1 option
+                    console.log(`Player ${userId} has only 1 valid move. Auto-moving piece ${validPieces[0].id}...`);
+                    setTimeout(() => {
+                        executeMove(gameId, userId, validPieces[0].id, io);
+                    }, 500); // 1s delay for visual clarity
+                } else {
+                    // Check if all valid pieces are base pieces (equivalent options) 
+                    // This handles the case where player rolls 6 and has no active pieces on board
+                    const allBase = validPieces.every(p => p.status === 'base');
+                    
+                    if (allBase && validPieces.length > 0) {
+                        console.log(`Player ${userId} rolled 6 with all pieces in base. Auto-spawning...`);
+                        setTimeout(() => {
+                            executeMove(gameId, userId, validPieces[0].id, io);
+                        }, 500);
+                    } else {
+                        // Multiple heterogeneous options, user must choose. Start Turn Timer (15s)
+                        startTurnTimer(gameId, playerIndex, io);
+                    }
+                }
             }
         } catch (e) { console.error(e); }
     });
     
     socket.on('move_piece', async ({ gameId, userId, pieceId }) => {
-        try {
-             const game = await Game.findById(gameId);
-             if (!game || game.status !== 'playing') return;
-             
-             const player = game.players.find(p => p.userId.toString() === userId);
-             if (!player) return;
-             
-             const { processMove, checkWin } = await import('../utils/gameLogic');
-             // @ts-ignore
-             const moveResult = processMove(player, pieceId, game.diceValue, game.players);
-             if (!moveResult) return; 
-             
-             if (checkWin(player)) {
-                 player.hasWon = true;
-                 game.winner = player.userId;
-                 game.status = 'finished';
-             }
-
-             if (!moveResult.extraTurn && game.status !== 'finished') {
-                 let nextTurn = (game.currentTurn + 1) % game.players.length;
-                 let loops = 0;
-                 while(game.players[nextTurn].hasLeft && loops < 4) {
-                     nextTurn = (nextTurn + 1) % game.players.length;
-                     loops++;
-                 }
-                 game.currentTurn = nextTurn;
-                 
-                 // Check if new player is offline -> Start Timer
-                 if (!game.players[nextTurn].isOnline) {
-                     startTurnTimer(gameId, nextTurn, io);
-                 }
-             }
-             
-             game.diceValue = 0; 
-             game.markModified('players');
-             await game.save();
-             
-             const populatedGame = await Game.findById(gameId).populate('players.userId', 'username');
-             io.to(gameId).emit('game_state_updated', populatedGame);
-             
-        } catch (e) { console.error(e); }
+        await executeMove(gameId, userId, pieceId, io);
     });
 
     socket.on('disconnect', async () => {

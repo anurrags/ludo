@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { getGridCoords } from './ludoGridUtils';
 
@@ -9,17 +10,84 @@ interface LudoBoardProps {
 const LudoBoard = ({ game, userId }: LudoBoardProps) => {
     const { movePiece } = useGameStore();
     
+    // --- Animation State ---
+    const [visualPositions, setVisualPositions] = useState<{ [key: string]: number }>({});
+    
     const isMyTurn = (() => {
         if(!game || !userId) return false;
         const playerIndex = game.players.findIndex((p: any) => p.userId._id === userId || p.userId === userId);
         return game.currentTurn === playerIndex && game.status === 'playing';
     })();
 
+    // Initialize or Sync Visual Positions with Animation
+    useEffect(() => {
+        if (!game) return;
+
+        const newTargets: { [key: string]: number } = {};
+        
+        game.players.forEach((p: any) => {
+            p.pieces.forEach((piece: any) => {
+                const key = `${p.color}-${piece.id}`;
+                 // If piece is in base, use -1. If home, 57.
+                newTargets[key] = piece.status === 'base' ? -1 : (piece.status === 'home' ? 57 : piece.position);
+                
+                // Initialize if missing from state
+                setVisualPositions(prev => {
+                    if (prev[key] === undefined) {
+                        return { ...prev, [key]: newTargets[key] };
+                    }
+                    return prev;
+                });
+            });
+        });
+
+        // Check for moves and animate
+        Object.keys(newTargets).forEach(key => {
+            setVisualPositions(prev => {
+                const currentVis = prev[key];
+                const target = newTargets[key];
+                
+                if (currentVis !== undefined && currentVis !== target) {
+                    // Start of new animation sequence?
+                    if (target === -1) {
+                         // Killed -> Instant update (or we could animate back to base later)
+                         return { ...prev, [key]: target };
+                    } else if (target > currentVis && currentVis !== -1) {
+                        // Forward move -> Animate step by step
+                        const steps = target - currentVis;
+                        
+                        // Schedule state updates for each step
+                        for (let i = 1; i <= steps; i++) {
+                            setTimeout(() => {
+                                 setVisualPositions(lastState => ({ ...lastState, [key]: currentVis + i }));
+                            }, i * 200); // 200ms per step
+                        }
+                        // Return current state for now, updates will happen via timeouts
+                        return prev;
+                    } else {
+                         // Teleport / Init / Backward jumps / Spawn from base
+                         return { ...prev, [key]: target };
+                    }
+                }
+                return prev;
+            });
+        });
+        
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [game]); 
+
     const getPieceStyle = (piece: any, color: string) => {
+        const key = `${color}-${piece.id}`;
+        // Use visual position if available, fallback to actual
+        let pos = visualPositions[key];
+        if (pos === undefined) {
+             pos = piece.status === 'base' ? -1 : (piece.status === 'home' ? 57 : piece.position);
+        }
+        
         let gridPos = { r: 0, c: 0 };
         
-        if (piece.status === 'base') {
-             // Base positions fixed manually to look good in the white square
+        // Handle Base Positions
+        if (pos === -1) {
              const baseOffsets: any = {
                 red: { r: 9, c: 0 },
                 blue: { r: 0, c: 0 },
@@ -29,28 +97,34 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
             const base = baseOffsets[color];
             
             const idx = parseInt(piece.id) - 1; // 0 to 3
-            // Quadrant Anchors: (1,1), (1,3), (3,1), (3,3)
-            // Visually becomes (1.5, 1.5)...
-            const rowOffset = idx < 2 ? 1 : 3;
-            const colOffset = idx % 2 === 0 ? 1 : 3;
+            
+            // Adjusted offsets for Absolute Positioning to center in 2x2 Quadrants
+            // 2x2 quadrant starts at offset 1. Spans 1,2. Center is 2.
+            // Piece width 1. Center of piece at 2 requires Left = 1.5.
+            const rowOffset = idx < 2 ? 1.5 : 3.5;
+            const colOffset = idx % 2 === 0 ? 1.5 : 3.5;
             
             gridPos = { r: base.r + rowOffset, c: base.c + colOffset };
 
-        } else if (piece.status === 'home') {
-            // Center area
+        } else if (pos >= 57) {
+            // Home Center
             gridPos = { r: 7, c: 7 }; 
         } else {
-            gridPos = getGridCoords(color, piece.position);
+            // Path
+            gridPos = getGridCoords(color, pos);
         }
-
+        
+        // Absolute Positioning Logic (15x15 grid)
         return {
-            gridRowStart: gridPos.r + 1,
-            gridColumnStart: gridPos.c + 1,
+            position: 'absolute' as 'absolute',
+            left: `calc(${gridPos.c} * 100% / 15)`,
+            top: `calc(${gridPos.r} * 100% / 15)`,
+            width: `calc(100% / 15)`,
+            height: `calc(100% / 15)`,
         };
     };
 
     const renderPiece = (piece: any, color: string) => {
-        // Can only move if it's my turn, my color, AND dice has been rolled (value > 0), AND piece is not already home
         const canMove = isMyTurn && piece.color === getMyColor() && game.diceValue > 0 && piece.status !== 'home';
         
         const baseColorClass = {
@@ -69,30 +143,44 @@ const LudoBoard = ({ game, userId }: LudoBoardProps) => {
 
         const isBasePiece = piece.status === 'base';
         const isHomePiece = piece.status === 'home';
-
-        // Base pieces need the 50% translation to center in quadrants
-        const wrapperClass = isBasePiece 
-            ? "flex items-center justify-center w-full h-full translate-x-1/2 translate-y-1/2 pointer-events-none" 
-            : "flex items-center justify-center w-full h-full";
+        
+        // --- Auto-Move Interaction Suppression ---
+        // Calculate total valid moves for me
+        const myPlayer = game.players.find((p: any) => p.color === getMyColor());
+        let validMoveCount = 0;
+        if(myPlayer && game.diceValue > 0) {
+            validMoveCount = myPlayer.pieces.filter((p: any) => {
+                if(p.status === 'home') return false;
+                if(p.status === 'base' && game.diceValue !== 6) return false;
+                // Note: We don't check complex blocking here, assuming simplistic validation matches server 99%
+                return true;
+            }).length;
+        }
 
         // Logic to restrict base pieces unless 6
         const isMoveValid = canMove && (!isBasePiece || game.diceValue === 6);
+        
+        // If there's only 1 valid move (auto-move), don't show interaction hints
+        const showInteraction = isMoveValid && validMoveCount > 1;
 
         return (
             <div 
                 key={`${color}-${piece.id}`}
-                className={wrapperClass}
-                style={getPieceStyle(piece, color)}
+                className="flex items-center justify-center z-20 pointer-events-none"
+                style={{
+                    ...getPieceStyle(piece, color),
+                    transition: 'all 0.2s linear' 
+                }}
             >
                 <div 
                     onClick={() => {
-                        if(canMove) movePiece(game._id, userId!, piece.id);
+                        if(isMoveValid) movePiece(game._id, userId!, piece.id);
                     }}
                     className={`
                         w-[70%] aspect-square rounded-full border-2 border-white ring-1 ring-black/20
-                        transform transition-all duration-300 flex items-center justify-center z-20 place-self-center pointer-events-auto
+                        transform transition-all duration-300 flex items-center justify-center pointer-events-auto
                         ${baseColorClass}
-                        ${isMoveValid ? `cursor-pointer hover:scale-125 hover:-translate-y-2 ring-4 ${ringColor} animate-bounce` : (isHomePiece ? 'opacity-50 scale-75' : 'opacity-90')}
+                        ${showInteraction ? `cursor-pointer hover:scale-125 hover:-translate-y-2 ring-4 ${ringColor} animate-bounce` : (isMoveValid ? 'cursor-default ring-2 ring-white/50' : (isHomePiece ? 'opacity-50 scale-75' : 'opacity-90'))}
                     `}
                 >
                     {/* Visual indicator for finished pieces */}
