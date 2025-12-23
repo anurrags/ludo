@@ -64,7 +64,7 @@ const Login = () => {
 
             <div className="flex items-center justify-between text-sm">
                 <label className="flex items-center">
-                    <input type="checkbox" className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-white border border-gray-300" />
+                    <input type="checkbox" className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-white border border-gray-300" style={{ colorScheme: 'light' }} />
                     <span className="ml-2 text-gray-600">Remember me</span>
                 </label>
                 <a href="#" className="font-medium text-indigo-600 hover:text-indigo-500">Forgot password?</a>
