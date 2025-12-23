@@ -187,6 +187,7 @@ const LudoBoard = ({ game, userId, isRolling }: LudoBoardProps) => {
                         ${baseColorClass}
                         ${showInteraction ? `cursor-pointer hover:scale-125 hover:-translate-y-2 ring-4 ${ringColor} animate-bounce` : (isMoveValid ? 'cursor-default ring-2 ring-white/50' : (isHomePiece ? 'opacity-50 scale-75' : 'opacity-90'))}
                     `}
+                    style={{ transform: `rotate(-${rotation}deg)` }}
                 >
                     {/* Visual indicator for finished pieces */}
                     {isHomePiece && <span className="text-white text-[10px] font-bold">✓</span>}
@@ -199,6 +200,19 @@ const LudoBoard = ({ game, userId, isRolling }: LudoBoardProps) => {
         const p = game.players.find((p: any) => p.userId._id === userId || p.userId === userId);
         return p ? p.color : '';
     }
+
+    // Calculate Board Rotation
+    const getBoardRotation = () => {
+        const myColor = getMyColor();
+        switch (myColor) {
+            case 'yellow': return 90;
+            case 'green': return 180;
+            case 'blue': return 270;
+            default: return 0; // Red or Spectator
+        }
+    };
+
+    const rotation = getBoardRotation();
 
     // New renderBoardCells logic
     const renderBoardCells = () => {
@@ -378,7 +392,9 @@ const LudoBoard = ({ game, userId, isRolling }: LudoBoardProps) => {
                     gridTemplateRows: 'repeat(15, 1fr)',
                     width: 'min(90vw, 600px)', 
                     height: 'min(90vw, 600px)',
-                    border: '12px solid #1e293b' // slate-800
+                    border: '12px solid #1e293b', // slate-800
+                    transform: `rotate(${rotation}deg)`,
+                    transition: 'transform 1s ease-in-out'
                 }}
             >
                 {/* Base Overlays First (Background Layer) */}
@@ -397,16 +413,18 @@ const LudoBoard = ({ game, userId, isRolling }: LudoBoardProps) => {
                  {/* Waiting Lobby Overlay */}
                  {game.status === 'waiting' && (
                      <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center z-50 text-white animate-fade-in">
-                         <div className="text-3xl font-bold mb-4">Waiting for players...</div>
-                         <div className="flex gap-2">
-                             {game.players.map((p: any) => (
-                                 <div key={p.color} className={`w-4 h-4 rounded-full bg-${p.color}-500 border border-white`}></div>
-                             ))}
-                             {[...Array(4 - game.players.length)].map((_, i) => (
-                                 <div key={i} className="w-4 h-4 rounded-full bg-gray-500 border border-white/30"></div>
-                             ))}
-                         </div>
-                         <p className="mt-4 text-sm text-gray-300">Game starting in 10s or when full...</p>
+                          <div style={{ transform: `rotate(-${rotation}deg)` }} className="flex flex-col items-center">
+                              <div className="text-3xl font-bold mb-4">Waiting for players...</div>
+                              <div className="flex gap-2">
+                                  {game.players.map((p: any) => (
+                                      <div key={p.color} className={`w-4 h-4 rounded-full bg-${p.color}-500 border border-white`}></div>
+                                  ))}
+                                  {[...Array(4 - game.players.length)].map((_, i) => (
+                                      <div key={i} className="w-4 h-4 rounded-full bg-gray-500 border border-white/30"></div>
+                                  ))}
+                              </div>
+                              <p className="mt-4 text-sm text-gray-300">Game starting in 10s or when full...</p>
+                          </div>
                      </div>
                  )}
             </div>
