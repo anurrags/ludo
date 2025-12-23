@@ -166,14 +166,13 @@ const GameRoom = () => {
                          <div key={idx} className={`p-3 rounded-lg flex items-center justify-between border transition-all ${currentGame.currentTurn === idx ? 'bg-indigo-50 border-indigo-500 shadow-md' : 'bg-gray-50 border-gray-200'} ${p.hasLeft ? 'opacity-50 grayscale' : ''}`}>
                               <div className="flex items-center gap-3">
                                   {/* Online Status Dot */}
-                                  <div className={`w-3 h-3 rounded-full border border-white shadow-sm ${p.hasLeft ? 'bg-gray-400' : (p.isOnline ? 'bg-green-500 animate-pulse' : 'bg-red-500')}`} title={p.hasLeft ? 'Left Game' : (p.isOnline ? 'Online' : 'Disconnected')}></div>
+                                  <div className={`w-3 h-3 rounded-full border border-white shadow-sm ${p.hasLeft ? 'bg-gray-400' : (p.isOnline ? 'bg-teal-400 animate-pulse' : 'bg-orange-400')}`} title={p.hasLeft ? 'Left Game' : (p.isOnline ? 'Online' : 'Disconnected')}></div>
                                   
                                   <div className={`w-3 h-3 rounded-full ${p.color === 'red' ? 'bg-red-500' : p.color === 'blue' ? 'bg-blue-500' : p.color === 'green' ? 'bg-green-500' : 'bg-yellow-400'}`}></div>
                                   <span className="font-semibold text-gray-700">
                                       {p.userId.username || 'Player'} {p.userId._id === user._id ? '(You)' : ''}
                                   </span>
                               </div>
-                              {currentGame.currentTurn === idx && !p.hasLeft && <span className="text-xs text-indigo-600 font-bold animate-pulse">Thinking...</span>}
                               {p.hasLeft && <span className="text-xs text-red-500 font-bold">Left</span>}
                               {!p.isOnline && !p.hasLeft && <span className="text-xs text-orange-500 font-bold">...</span>}
                          </div>
@@ -195,7 +194,7 @@ const GameRoom = () => {
                          {/* Mobile Status Dot (Opponent) */}
                          {(() => {
                              const opp = currentGame.players.find((p:any) => p.userId._id !== user._id);
-                             if(opp) return <div className={`w-2 h-2 rounded-full ${opp.hasLeft ? 'bg-gray-400' : (opp.isOnline ? 'bg-green-500' : 'bg-red-500')}`}></div>
+                             if(opp) return <div className={`w-2 h-2 rounded-full ${opp.hasLeft ? 'bg-gray-400' : (opp.isOnline ? 'bg-teal-400' : 'bg-orange-400')}`}></div>
                          })()}
                     </div>
                     <span className="text-xs bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full">Turn: {currentGame.players[currentGame.currentTurn]?.color}</span>
@@ -206,7 +205,7 @@ const GameRoom = () => {
                  {/* Controls / Dice Area */}
                  <div className="mt-8 flex flex-col items-center space-y-4">
                      
-                     <div className={`text-center transition-all ${isMyTurn ? 'opacity-100 scale-105' : 'opacity-70 scale-95'}`}>
+                     <div className={`flex flex-col items-center gap-4 text-center transition-all ${isMyTurn ? 'opacity-100 scale-105' : 'opacity-70 scale-95'}`}>
                          <h3 className={`text-xl font-bold mb-2 ${isMyTurn ? 'text-indigo-600' : 'text-gray-400'}`}>
                              {currentGame.status === 'waiting' 
                                  ? "Waiting for players to join..." 
@@ -225,12 +224,7 @@ const GameRoom = () => {
                                 onClick={handleRollDice}
                                 disabled={!isMyTurn || (diceValue !== null && diceValue > 0) || isRolling}
                             />
-                            {isMyTurn && (!diceValue || diceValue === 0) && !isRolling && (
-                                <span className="absolute -top-2 -right-2 flex h-3 w-3">
-                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
-                                </span>
-                            )}
+                            {/* Removed ping dot */}
                          </div>
                          
                          {isMyTurn && currentGame.diceValue > 0 && !isRolling && (
