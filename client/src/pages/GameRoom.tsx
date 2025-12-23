@@ -10,6 +10,7 @@ const GameRoom = () => {
     const { connectSocket, socket, joinGame, reconnectGame, currentGame, diceValue, rollDice, error } = useGameStore();
 
     const [isRolling, setIsRolling] = useState(false);
+    const [showVictoryModal, setShowVictoryModal] = useState(false);
 
     useEffect(() => {
         connectSocket();
@@ -20,6 +21,18 @@ const GameRoom = () => {
             reconnectGame(gameId, user._id);
         }
     }, [gameId, user, joinGame, reconnectGame, connectSocket, socket]);
+
+    // Handle Victory Modal Display with Delay
+    useEffect(() => {
+        if (currentGame?.status === 'finished') {
+            const timer = setTimeout(() => {
+                setShowVictoryModal(true);
+            }, 2000); // 2 seconds delay for final animation
+            return () => clearTimeout(timer);
+        } else {
+            setShowVictoryModal(false);
+        }
+    }, [currentGame?.status]);
 
     // Heartbeat Emitter
     useEffect(() => {
@@ -67,34 +80,8 @@ const GameRoom = () => {
         );
     }
     
-    // Finished Game Screen (Dedicated)
-    if (currentGame.status === 'finished') {
-         const winner = currentGame.players.find((p: any) => p.userId._id === currentGame.winner || p.userId === currentGame.winner);
-         const isMeWinner = winner?.userId._id === user._id || winner?.userId === user._id;
-         
-         return (
-             <div className="flex flex-col items-center justify-center min-h-screen bg-slate-100 p-4">
-                <div className="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-md w-full animate-fade-in relative overflow-hidden">
-                    {isMeWinner && <div className="absolute inset-0 bg-yellow-100 opacity-20 pointer-events-none"></div>}
-                    <div className="text-8xl mb-4">{isMeWinner ? '🏆' : '🏳️'}</div>
-                    <h2 className={`text-4xl font-extrabold mb-2 ${isMeWinner ? 'text-yellow-600' : 'text-gray-700'}`}>
-                        {isMeWinner ? 'VICTORY!' : 'Match Over'}
-                    </h2>
-                    <p className="text-xl text-gray-600 mb-8 font-medium">
-                        {isMeWinner ? 'You won the match!' : `Winner: ${winner?.userId.username || 'Opponent'}`}
-                    </p>
-                    
-                    <button
-                        onClick={() => window.location.href = '/'} 
-                        className={`w-full py-4 rounded-xl font-bold text-white shadow-lg transform transition hover:scale-105 ${isMeWinner ? 'bg-gradient-to-r from-yellow-500 to-orange-500 shadow-yellow-200' : 'bg-gray-800 hover:bg-gray-900'}`}
-                    >
-                        Return to Home
-                    </button>
-                    {/* Confetti effect could be added here for winners */}
-                </div>
-            </div>
-         );
-    }
+    // REMOVED early return for finished game to allow board rendering behind overlay
+
 
     // Identify my player color
     const myPlayer = currentGame.players.find((p: any) => p.userId._id === user._id || p.userId === user._id);
@@ -248,6 +235,34 @@ const GameRoom = () => {
                      </div>
                  </div>
              </div>
+
+             {/* Finished Game Overlay */}
+             {showVictoryModal && currentGame.status === 'finished' && (() => {
+                 const winner = currentGame.players.find((p: any) => p.userId._id === currentGame.winner || p.userId === currentGame.winner);
+                 const isMeWinner = winner?.userId._id === user._id || winner?.userId === user._id;
+
+                 return (
+                     <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+                        <div className="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-md w-full relative overflow-hidden transform transition-all scale-100">
+                            {isMeWinner && <div className="absolute inset-0 bg-yellow-100 opacity-20 pointer-events-none"></div>}
+                            <div className={`text-8xl mb-4 ${isMeWinner ? 'animate-bounce' : ''}`}>{isMeWinner ? '🏆' : '🏳️'}</div>
+                            <h2 className={`text-4xl font-extrabold mb-2 ${isMeWinner ? 'text-yellow-600' : 'text-gray-700'}`}>
+                                {isMeWinner ? 'VICTORY!' : 'Match Over'}
+                            </h2>
+                            <p className="text-xl text-gray-600 mb-8 font-medium">
+                                {isMeWinner ? 'You won the match!' : `Winner: ${winner?.userId.username || 'Opponent'}`}
+                            </p>
+                            
+                            <button
+                                onClick={() => window.location.href = '/'} 
+                                className={`w-full py-4 rounded-xl font-bold text-white shadow-lg transform transition hover:scale-105 active:scale-95 ${isMeWinner ? 'bg-gradient-to-r from-yellow-500 to-orange-500 shadow-yellow-200' : 'bg-gray-800 hover:bg-gray-900'}`}
+                            >
+                                Return to Home
+                            </button>
+                        </div>
+                    </div>
+                 );
+             })()}
         </div>
     );
 };
