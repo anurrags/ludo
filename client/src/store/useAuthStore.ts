@@ -5,6 +5,9 @@ interface User {
   _id: string;
   username: string;
   email: string;
+  pfp?: string;
+  gamesPlayed: number;
+  gamesWon: number;
 }
 
 interface AuthState {

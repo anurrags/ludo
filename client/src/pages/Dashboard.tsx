@@ -117,11 +117,11 @@ const Dashboard = () => {
                             
                             <div className="grid grid-cols-2 gap-4 mt-8">
                                 <div className="bg-indigo-50 p-4 rounded-lg">
-                                    <span className="block text-2xl font-bold text-indigo-600">0</span>
+                                    <span className="block text-2xl font-bold text-indigo-600">{user?.gamesWon || 0}</span>
                                     <span className="text-sm text-gray-600">Games Won</span>
                                 </div>
                                 <div className="bg-purple-50 p-4 rounded-lg">
-                                    <span className="block text-2xl font-bold text-purple-600">0</span>
+                                    <span className="block text-2xl font-bold text-purple-600">{user?.gamesPlayed || 0}</span>
                                     <span className="text-sm text-gray-600">Total Played</span>
                                 </div>
                             </div>

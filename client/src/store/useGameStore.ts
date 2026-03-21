@@ -36,7 +36,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   connectSocket: () => {
     if (get().socket) return;
     // Use dynamic hostname for socket connection
-    const newSocket = io(`http://${window.location.hostname}:3000`);
+    const SOCKET_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
+    const newSocket = io(SOCKET_URL);
     set({ socket: newSocket });
 
     newSocket.on('connect', () => {

@@ -34,6 +34,8 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         _id: user.id,
         username: user.username,
         email: user.email,
+        gamesPlayed: user.gamesPlayed,
+        gamesWon: user.gamesWon,
         token: generateToken(user.id),
       });
     } else {
@@ -55,6 +57,8 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
         _id: user.id,
         username: user.username,
         email: user.email,
+        gamesPlayed: user.gamesPlayed,
+        gamesWon: user.gamesWon,
         token: generateToken(user.id),
       });
     } else {
@@ -72,7 +76,9 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     res.status(200).json({
         _id: user.id,
         username: user.username,
-        email: user.email
+        email: user.email,
+        gamesPlayed: user.gamesPlayed,
+        gamesWon: user.gamesWon
     })
   } else {
       res.status(404).json({ message: 'User not found' });

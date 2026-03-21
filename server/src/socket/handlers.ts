@@ -1,5 +1,6 @@
 import { Server, Socket } from 'socket.io';
 import { Game } from '../models/Game';
+import { User } from '../models/User';
 
 // Simple in-memory queue for matchmaking
 // In a real app, use Redis or database
@@ -46,6 +47,21 @@ export const setupSocketHandlers = (io: Server) => {
                        if(activePlayers.length === 1) {
                            game.winner = activePlayers[0].userId;
                            activePlayers[0].hasWon = true;
+
+                           // Update Stats (Forfeit Win)
+                           try {
+                               // Winner
+                               await User.findByIdAndUpdate(activePlayers[0].userId, { $inc: { gamesPlayed: 1, gamesWon: 1 } });
+                               // Losers (who left or are offline) - do they get gamesPlayed? Yes.
+                               // We should iterate ALL original players to increment gamesPlayed.
+                               // But activePlayers excludes left ones.
+                               // Let's iterate game.players
+                               for(const p of game.players) {
+                                   if(p.userId.toString() !== activePlayers[0].userId.toString()) {
+                                       await User.findByIdAndUpdate(p.userId, { $inc: { gamesPlayed: 1 } });
+                                   }
+                               }
+                           } catch(err) { console.error("Error updating stats:", err); }
                        }
                        await game.save();
                        const popGame = await Game.findById(gameId).populate('players.userId', 'username');
@@ -365,6 +381,21 @@ export const setupSocketHandlers = (io: Server) => {
                player.hasWon = true;
                game.winner = player.userId;
                game.status = 'finished';
+               
+               // Update Stats (Normal Win)
+                try {
+                    // Start async update
+                    (async () => {
+                         // Winner
+                         await User.findByIdAndUpdate(userId, { $inc: { gamesPlayed: 1, gamesWon: 1 } });
+                         // Others
+                         for(const p of game.players) {
+                             if(p.userId.toString() !== userId) {
+                                  await User.findByIdAndUpdate(p.userId, { $inc: { gamesPlayed: 1 } });
+                             }
+                         }
+                    })();
+                } catch(err) { console.error("Error updating stats:", err); }
            }
 
            if (!moveResult.extraTurn && game.status !== 'finished') {

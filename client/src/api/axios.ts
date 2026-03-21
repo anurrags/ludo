@@ -1,7 +1,8 @@
 import axios from 'axios';
 
+const API_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:3000`;
 const api = axios.create({
-  baseURL: `http://${window.location.hostname}:3000/api`,
+  baseURL: `${API_URL}/api`,
 });
 
 api.interceptors.request.use((config) => {
